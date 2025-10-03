@@ -4,8 +4,12 @@ data Cell = Empty | Taken Player deriving (Eq, Show)
 
 type Board = [Cell]
 
-emptyBoard :: Board
-emptyBoard = replicate 9 Empty
+-- of een leeg bord, of zelf een bord invullen met de posities
+startBoard :: Board
+-- startBoard = [ Taken PlayerX, Taken PlayerO, Empty,
+--                Empty, Empty, Empty,
+--                Empty, Empty, Taken PlayerO ]
+startBoard = replicate 9 Empty
 
 score :: Board -> Int
 score board =
@@ -58,16 +62,35 @@ winner board = findWinner winningLines
         _ -> Nothing -- anders geen winnaar
 
 minimax :: Board -> Player -> Int
-minimax board player =
-  case winner board of -- check of t bord al een winnaar heeft
-    Just _ -> score board -- bord heeft een winnaar
-    Nothing ->
-      -- bord heeft nog geen winnaar
-      let moves = possibleMoves board player -- bereken alle mogelijke zetten
-       in if null moves
-            then 0 -- geen zetten meer, dus gelijkspel
-            else
-              let scores = map (\b -> minimax b (switchPlayer player)) moves
-               in if player == PlayerX
-                    then maximum scores -- X wil hoge score
-                    else minimum scores -- O wil lage score
+minimax currentBoard currentPlayer =
+  case winner currentBoard of
+    Just _ -> score currentBoard -- het bord heeft een winnaar, return de score
+    Nothing -> -- bord heeft nog geen winnaar, ga door
+      let possibleNextBoards = possibleMoves currentBoard currentPlayer -- alle mogelijke zetten
+      in if null possibleNextBoards
+           then 0 -- geen zetten meer mogelijk en geen winnaar == gelijkspel
+           else
+             let nextBoardScores = map (\b -> minimax b (switchPlayer currentPlayer)) possibleNextBoards
+             in if currentPlayer == PlayerX
+                   then maximum nextBoardScores -- X wil de hoogste score
+                   else minimum nextBoardScores -- O wil de laagste score
+
+bestMove :: Board -> Player -> Board
+bestMove board player =
+  -- bereken alle mogelijke zetten met het huidige bord en speler
+  let moves = possibleMoves board player 
+  -- bereken de score van het bord nadat de andere speler een zet heeft gemaakt
+      scoredBoards = [(b, minimax b (switchPlayer player)) | b <- moves]
+  -- als playerX, kies de hoogste score, als playerO, kies de laagste score    
+   in if player == PlayerX
+        then fst $ boardWithHighestScore scoredBoards
+        else fst $ boardWithLowestScore scoredBoards
+  where
+    -- loop door de scoredBoards lijst, en vergelijk van alle borden de score
+    -- geef het bord met de hoogste score terug
+    boardWithHighestScore :: [(Board, Int)] -> (Board, Int)
+    boardWithHighestScore = foldl1 (\b1@(_, s1) b2@(_, s2) -> if s2 > s1 then b2 else b1)
+    -- hetzelfde maar dan voor de laagste score
+    boardWithLowestScore :: [(Board, Int)] -> (Board, Int)
+    boardWithLowestScore = foldl1 (\b1@(_, s1) b2@(_, s2) -> if s2 < s1 then b2 else b1)
+
