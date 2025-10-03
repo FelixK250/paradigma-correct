@@ -7,6 +7,18 @@ type Board = [Cell]
 emptyBoard :: Board
 emptyBoard = replicate 9 Empty
 
+score :: Board -> Int
+score board =
+  case winner board of
+    Just PlayerX -> 1
+    Just PlayerO -> -1
+    Nothing -> 0
+
+-- wissel van speler
+switchPlayer :: Player -> Player
+switchPlayer PlayerX = PlayerO
+switchPlayer PlayerO = PlayerX
+
 possibleMoves :: Board -> Player -> [Board]
 possibleMoves board currentPlayer =
   [ take index board ++ [Taken currentPlayer] ++ drop (index + 1) board
@@ -14,6 +26,7 @@ possibleMoves board currentPlayer =
       cell == Empty
   ]
 
+-- Winnende lijnen
 winningLines :: [[Int]]
 winningLines =
   [ [0, 1, 2],
@@ -43,3 +56,18 @@ winner board = findWinner winningLines
         (Taken p, Taken q, Taken r)
           | p == q && q == r -> Just p -- alle 3 hetzelfde
         _ -> Nothing -- anders geen winnaar
+
+minimax :: Board -> Player -> Int
+minimax board player =
+  case winner board of -- check of t bord al een winnaar heeft
+    Just _ -> score board -- bord heeft een winnaar
+    Nothing ->
+      -- bord heeft nog geen winnaar
+      let moves = possibleMoves board player -- bereken alle mogelijke zetten
+       in if null moves
+            then 0 -- geen zetten meer, dus gelijkspel
+            else
+              let scores = map (\b -> minimax b (switchPlayer player)) moves
+               in if player == PlayerX
+                    then maximum scores -- X wil hoge score
+                    else minimum scores -- O wil lage score
