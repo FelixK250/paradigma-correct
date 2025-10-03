@@ -1,3 +1,5 @@
+import Data.List (intercalate)
+
 data Player = PlayerX | PlayerO deriving (Eq, Show)
 
 data Cell = Empty | Taken Player deriving (Eq, Show)
@@ -5,12 +7,25 @@ data Cell = Empty | Taken Player deriving (Eq, Show)
 type Board = [Cell]
 
 -- of een leeg bord, of zelf een bord invullen met de posities
+-- bord gaat zo: [0, 1, 2,
+--                3, 4, 5,
+--                6, 7, 8]
 startBoard :: Board
--- startBoard = [ Taken PlayerX, Taken PlayerO, Empty,
---                Empty, Empty, Empty,
---                Empty, Empty, Taken PlayerO ]
-startBoard = replicate 9 Empty
+startBoard =
+  [ Taken PlayerX, -- 0
+    Taken PlayerX, -- 1
+    Empty, -- 2
+    Empty, -- 3
+    Empty, -- 4
+    Empty, -- 5
+    Empty, -- 6
+    Empty, -- 7
+    Empty -- 8
+  ]
 
+-- startBoard = replicate 9 Empty
+
+-- geef de score terug op basis van de eindpositie van het bord
 score :: Board -> Int
 score board =
   case winner board of
@@ -23,6 +38,8 @@ switchPlayer :: Player -> Player
 switchPlayer PlayerX = PlayerO
 switchPlayer PlayerO = PlayerX
 
+-- genereert elke mogelijk volgend bord door
+-- de huidige speler op elke vrije plek in te vullen
 possibleMoves :: Board -> Player -> [Board]
 possibleMoves board currentPlayer =
   [ take index board ++ [Taken currentPlayer] ++ drop (index + 1) board
@@ -30,7 +47,7 @@ possibleMoves board currentPlayer =
       cell == Empty
   ]
 
--- Winnende lijnen
+-- winnende lijnen
 winningLines :: [[Int]]
 winningLines =
   [ [0, 1, 2],
@@ -65,24 +82,25 @@ minimax :: Board -> Player -> Int
 minimax currentBoard currentPlayer =
   case winner currentBoard of
     Just _ -> score currentBoard -- het bord heeft een winnaar, return de score
-    Nothing -> -- bord heeft nog geen winnaar, ga door
+    Nothing ->
+      -- bord heeft nog geen winnaar, ga door
       let possibleNextBoards = possibleMoves currentBoard currentPlayer -- alle mogelijke zetten
-      in if null possibleNextBoards
-           then 0 -- geen zetten meer mogelijk en geen winnaar == gelijkspel
-           else
-             let nextBoardScores = map (\b -> minimax b (switchPlayer currentPlayer)) possibleNextBoards
-             in if currentPlayer == PlayerX
-                   then maximum nextBoardScores -- X wil de hoogste score
-                   else minimum nextBoardScores -- O wil de laagste score
+       in if null possibleNextBoards
+            then 0 -- geen zetten meer mogelijk en geen winnaar == gelijkspel
+            else
+              let nextBoardScores = map (\b -> minimax b (switchPlayer currentPlayer)) possibleNextBoards
+               in if currentPlayer == PlayerX
+                    then maximum nextBoardScores -- X wil de hoogste score
+                    else minimum nextBoardScores -- O wil de laagste score
 
 bestMove :: Board -> Player -> Board
 bestMove board player =
   -- bereken alle mogelijke zetten met het huidige bord en speler
-  let moves = possibleMoves board player 
-  -- bereken de score van het bord nadat de andere speler een zet heeft gemaakt
+  let moves = possibleMoves board player
+      -- bereken de score van het bord nadat de andere speler een zet heeft gemaakt
       scoredBoards = [(b, minimax b (switchPlayer player)) | b <- moves]
-  -- als playerX, kies de hoogste score, als playerO, kies de laagste score    
-   in if player == PlayerX
+   in -- als playerX, kies de hoogste score, als playerO, kies de laagste score
+      if player == PlayerX
         then fst $ boardWithHighestScore scoredBoards
         else fst $ boardWithLowestScore scoredBoards
   where
@@ -94,3 +112,25 @@ bestMove board player =
     boardWithLowestScore :: [(Board, Int)] -> (Board, Int)
     boardWithLowestScore = foldl1 (\b1@(_, s1) b2@(_, s2) -> if s2 < s1 then b2 else b1)
 
+-- functie die het bord print
+showBoard :: Board -> String
+showBoard board =
+  let showCell Empty = "_"
+      showCell (Taken PlayerX) = "X"
+      showCell (Taken PlayerO) = "O"
+      rows = [take 3 board, take 3 (drop 3 board), drop 6 board]
+   in intercalate "\n" [unwords (map showCell row) | row <- rows] ++ "\n"
+
+-- speel het spel en toon de stappen in de terminal
+playGame :: Board -> Player -> IO ()
+playGame board player = do
+  case winner board of
+    Just p -> putStrLn $ "Winner: " ++ show p
+    Nothing ->
+      if all (/= Empty) board
+        then putStrLn "It's a draw!"
+        else do
+          let nextBoard = bestMove board player
+          putStrLn $ "Player " ++ show player ++ " moves:"
+          putStrLn $ showBoard nextBoard
+          playGame nextBoard (switchPlayer player)
